@@ -25,3 +25,15 @@ test "Unix child reports SIGTERM" {
         assert sig.name == "SIGTERM"
     }
 }
+
+test "Windows exit 22 is not SIGABRT" {
+    if std.os.target() is .Windows {
+        provide { std.sys.SystemProcess } {
+            let cmd = std.sys.command("cmd.exe")
+            cmd.args = ["/d", "/c", "exit 22"]
+            let output = std.sys.Process.run_status(cmd)?
+            assert output.status is .Code(22)
+            assert human_signals.from_exit(output.status) is .None
+        }
+    }
+}

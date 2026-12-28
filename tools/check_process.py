@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 
@@ -26,5 +27,13 @@ with tempfile.TemporaryDirectory() as parent:
         raise ValueError("README examples differ")
     (app / "src/example_tests.blood").write_text(snippet, encoding="utf-8")
     shutil.copy(repo / "tools/process_tests.blood.in", app / "src/process_tests.blood")
+    if os.name == "nt":
+        checks = ['namespace app', 'test "Windows CRT matches Python signal constants" {']
+        for name in ("SIGINT", "SIGILL", "SIGFPE", "SIGSEGV", "SIGTERM", "SIGBREAK", "SIGABRT"):
+            number = int(getattr(signal, name))
+            checks.append(f'    let s{number} = human_signals.from_windows_crt({number}) ?? fail std.Malformed {{ at: 0 }}')
+            checks.append(f'    assert s{number}.name == "{name}" && s{number}.number == {number}')
+        checks.append('}')
+        (app / "src/crt_tests.blood").write_text("\n".join(checks) + "\n", encoding="utf-8")
     subprocess.run(["blood", "test", "--release"], cwd=root, check=True,
                    env={**os.environ, "BLOOD_DB": str(Path(parent) / "db")})

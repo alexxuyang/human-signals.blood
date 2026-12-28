@@ -27,7 +27,7 @@ test "platform collisions and aliases" {
 }
 
 test "realtime boundaries and reserved slots" {
-    for os in [std.os.Os.Linux, std.os.Os.MacOs] {
+    for os in [std.os.Os.Linux, std.os.Os.MacOs, std.os.Os.Windows] {
         for n in [-1i32, 0i32, 32i32, 33i32, 65i32, 2147483647i32] {
             assert by_number_for(os, n) is .None
         }
@@ -43,8 +43,10 @@ test "real exit versus a shell hint" {
     if std.os.target() is .Windows {
         assert from_exit(.Signal(9)) is .None
         assert shell_hint(137) is .None
-        assert by_name("SIGTERM") is .None
-        assert by_number(15) is .None
+        assert by_name("SIGTERM") is .Some(_)
+        assert by_number(15) is .Some(_)
+        assert from_exit(.Signal(22)) is .Some(_)
+        assert from_exit(.Code(22)) is .None
     } else {
         let kill = from_exit(.Signal(9)) ?? fail std.Malformed { at: 0 }
         assert kill.name == "SIGKILL" && kill.forced
@@ -64,13 +66,13 @@ test "real exit versus a shell hint" {
 }
 
 test "unsupported targets do not silently select Linux" {
-    assert by_name_for(.Windows, "SIGINT") is .None
+    assert by_name_for(.Wasm, "SIGINT") is .None
     assert by_number_for(.Wasm, 9) is .None
     assert shell_hint_for(.Windows, 137) is .None
 }
 
 test "each canonical name maps back to the same number" {
-    for os in [std.os.Os.Linux, std.os.Os.MacOs] {
+    for os in [std.os.Os.Linux, std.os.Os.MacOs, std.os.Os.Windows] {
         let count = 0u64
         for n in 1i32..65i32 {
             if by_number_for(os, n) is .Some(s) {
@@ -86,7 +88,11 @@ test "each canonical name maps back to the same number" {
 
 test "native watcher names use the target mapping" {
     if std.os.target() is .Windows {
-        assert from_signal(.Int) is .None
+        assert from_signal(.Int) is .Some(_)
+        let brk = from_signal(.Quit) ?? fail std.Malformed { at: 0 }
+        assert brk.name == "SIGBREAK"
+        assert from_signal(.Usr1) is .None
+        assert from_signal(.Usr2) is .None
         return
     }
     let usr = from_signal(.Usr1) ?? fail std.Malformed { at: 0 }
@@ -102,4 +108,36 @@ test "macOS EMT occupies the Linux BUS slot" {
     let linux = by_number_for(.Linux, 7) ?? fail std.Malformed { at: 0 }
     assert mac.name == "SIGEMT" && !mac.supported
     assert linux.name == "SIGBUS" && linux.supported
+}
+
+test "Windows CRT and Node use distinct number spaces" {
+    let abort = by_number_for(.Windows, 22) ?? fail std.Malformed { at: 0 }
+    assert abort.name == "SIGABRT" && abort.supported
+    let fallback = by_number_for(.Windows, 6) ?? fail std.Malformed { at: 0 }
+    assert fallback.name == "SIGIOT" && !fallback.supported
+    let compat = from_windows_crt(6) ?? fail std.Malformed { at: 0 }
+    assert compat.name == abort.name && compat.number == 22
+    for n in [2i32, 4i32, 8i32, 11i32, 15i32, 21i32, 22i32] {
+        let sig = from_windows_crt(n) ?? fail std.Malformed { at: 0 }
+        assert sig.number == n && sig.supported
+    }
+    for n in [-1i32, 0i32, 1i32, 3i32, 9i32, 28i32, 34i32, 137i32] {
+        assert from_windows_crt(n) is .None
+    }
+    assert shell_hint_for(.Windows, 150) is .None
+}
+
+test "Windows console events follow Blood watcher semantics" {
+    let interrupt = from_windows_control(0) ?? fail std.Malformed { at: 0 }
+    assert interrupt.name == "SIGINT"
+    let brk = from_windows_control(1) ?? fail std.Malformed { at: 0 }
+    assert brk.name == "SIGBREAK" && brk.number == 21 && brk.supported
+    for event in [2u32, 6u32] {
+        let term = from_windows_control(event) ?? fail std.Malformed { at: 0 }
+        assert term.name == "SIGTERM"
+    }
+    let hup = from_windows_control(5) ?? fail std.Malformed { at: 0 }
+    assert hup.name == "SIGHUP"
+    assert from_windows_control(3) is .None
+    assert from_windows_control(21) is .None
 }

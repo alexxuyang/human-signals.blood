@@ -75,13 +75,11 @@ jobs:
         run: python tools/check_process.py
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: runner.os != 'Windows'
         with:
           node-version: '24'
           package-manager-cache: false
 
       - name: Compare with npm
-        if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
