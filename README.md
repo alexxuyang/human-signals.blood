@@ -14,7 +14,7 @@ Place `app` and `human-signals.blood` side by side. Set the parent `workspace.bl
 namespace app
 
 test "diagnose a failed process" {
-    let killed = human_signals.from_exit(.Signal(9)) ?? fail std.Malformed { at: 0 }
+    let killed = human_signals.by_number_for(.Linux, 9) ?? fail std.Malformed { at: 0 }
     assert killed.name == "SIGKILL"
     assert killed.zh == "强制终止"
     assert human_signals.from_exit(.Code(137)) is .None
@@ -32,7 +32,7 @@ test "diagnose a failed process" {
 
 ## Verification
 
-Node is optional for development. The comparison uses native Node constants on the host and a fixture for the other profile. Run from the library root.
+Node is optional for development. CI checks Linux x64, Linux ARM64 and macOS ARM64 against native Node constants and a fixture for the other profile. Windows x64 tests explicit profiles and verifies that native lookups return `.None`. All four runners check a real child exit. Unix runners also check signal termination. Run from the library root.
 
 ```sh
 blood check

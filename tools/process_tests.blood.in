@@ -1,0 +1,27 @@
+namespace app
+
+test "a normal exit of 137 is not a signal" {
+    provide { std.sys.SystemProcess } {
+        let cmd = std.sys.command(if std.os.target() is .Windows { "cmd.exe" } else { "/bin/sh" })
+        if std.os.target() is .Windows {
+            cmd.args = ["/d", "/c", "exit 137"]
+        } else {
+            cmd.args = ["-c", "exit 137"]
+        }
+        let output = std.sys.Process.run_status(cmd)?
+        assert output.status is .Code(137)
+        assert human_signals.from_exit(output.status) is .None
+    }
+}
+
+test "Unix child reports SIGTERM" {
+    if std.os.target() is .Windows { return }
+    provide { std.sys.SystemProcess } {
+        let cmd = std.sys.command("/bin/sh")
+        cmd.args = ["-c", "kill -TERM $$$$"]
+        let output = std.sys.Process.run_status(cmd)?
+        assert output.status is .Signal(15)
+        let sig = human_signals.from_exit(output.status) ?? fail std.Malformed { at: 0 }
+        assert sig.name == "SIGTERM"
+    }
+}

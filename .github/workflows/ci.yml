@@ -71,6 +71,9 @@ jobs:
       - run: blood test
       - run: blood test --release
 
+      - name: Check README example and child process status
+        run: python tools/check_process.py
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: runner.os != 'Windows'
         with:

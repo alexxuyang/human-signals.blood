@@ -14,7 +14,7 @@
 namespace app
 
 test "diagnose a failed process" {
-    let killed = human_signals.from_exit(.Signal(9)) ?? fail std.Malformed { at: 0 }
+    let killed = human_signals.by_number_for(.Linux, 9) ?? fail std.Malformed { at: 0 }
     assert killed.name == "SIGKILL"
     assert killed.zh == "强制终止"
     assert human_signals.from_exit(.Code(137)) is .None
@@ -32,4 +32,4 @@ test "diagnose a failed process" {
 
 ## 验证
 
-[复测命令](README.md#verification)涵盖单元测试和可选的 npm 对照。macOS 本机使用真实 Node 常量，Linux 使用模拟常量表，逐项比较 262 条记录的七个字段。Node 仅用于开发。信号数据沿用 Apache-2.0，原创代码采用 MIT 许可。
+[复测命令](README.md#verification)涵盖单元测试和可选的 npm 对照。CI 在 Linux x64、Linux ARM64 和 macOS ARM64 上分别使用本机 Node 常量，并以另一平台的模拟常量作交叉检查，每次对比 262 条记录的七个字段。Windows x64 验证显式平台查询及本机查询返回空值。四个平台都验证子进程正常退出，Unix 平台另测信号终止。Node 仅用于开发。信号数据沿用 Apache-2.0，原创代码采用 MIT 许可。
