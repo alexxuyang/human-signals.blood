@@ -9,7 +9,7 @@ const meta = JSON.parse(readFileSync(join(pkg,'package.json')))
 assert.equal(meta.name,'human-signals')
 assert.equal(meta.version,'8.0.1')
 const {signalsByName: byName, signalsByNumber: byNumber} = await import(pathToFileURL(join(pkg,'build/src/main.js')))
-const cases = ['name','number','normalized','unknown name','unknown number','description']
+const cases = ['name','number','normalized','unknown name','unknown number','description','number_of','name_of']
 const nums = [15,2,9,1,11,13,6,3]
 const keys = ['SIGTERM','SIGINT','SIGKILL','SIGHUP','SIGSEGV','SIGPIPE','SIGABRT','SIGQUIT']
 const messy = [' term ','int','KILL',' hup','sIgSeGv','Pipe',' abrt','quit ']
@@ -18,6 +18,8 @@ const invalid = [0,65,90,127,128,137,255,999]
 const n = 262144
 const total = values => values.reduce((a,b)=>a+b,0)*n/8
 const expected = [total(nums),total(keys.map(x=>x.length)),total(nums),n,n,total(nums.map(x=>Buffer.byteLength(byNumber[x].description)))]
+
+expected.push(expected[0], expected[1])
 
 function batch(id) {
   let sum = 0
@@ -36,7 +38,7 @@ function batch(id) {
   return [Number(process.hrtime.bigint()-t),sum]
 }
 if (process.argv[3] === 'worker') {
-  for(let id=0;id<cases.length;id++) for(let j=0;j<17;j++) {
+  for(let id=0;id<6;id++) for(let j=0;j<17;j++) {
     const [ns,sum] = batch(id)
     if(j>=6) console.error(id,n,ns,sum)
   }
@@ -72,6 +74,10 @@ if (process.argv[3] === 'worker') {
         assert.ok(ns>0)
         ;(data.cases[id][name] ??= []).push({round,n,ns,sum})
       }
+    }
+    // These narrower APIs compute the same two results. Reuse the same competitor samples.
+    for (const id of [6,7]) for (const side of ['npm','rust']) {
+      data.cases[id][side] = data.cases[id-6][side]
     }
     for (const [id,row] of data.cases.entries()) {
       console.error(row.name,...names.map(name => {

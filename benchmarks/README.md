@@ -1,8 +1,27 @@
-# human-signals.blood 性能基线
+# human-signals.blood 性能测试
 
-在 Apple M1 Max、macOS arm64 上测试提交 `6996ea1`。Blood 0.0.25 和 Rust 1.82.0 均以 release 模式编译。Node.js 24.19.0 使用 human-signals 8.0.1，Rust 使用 [nix 0.31.4](https://docs.rs/nix/0.31.4/nix/sys/signal/enum.Signal.html)。
+在 Apple M1 Max、macOS arm64 上测试，优化前的基线提交为 `6996ea1`。Blood 0.0.25 和 Rust 1.82.0 均以 release 模式编译。Node.js 24.19.0 使用 human-signals 8.0.1，Rust 使用 [nix 0.31.4](https://docs.rs/nix/0.31.4/nix/sys/signal/enum.Signal.html)。
 
-下表为两次独立运行合并后的中位数，单位 ns/次，越低越好。
+## 优化后
+
+沿用基线环境和输入，表格为[第一轮](optimized1.json)和[第二轮](optimized2.json)合并后的中位数，单位 ns/次，越低越好。
+
+| 场景 | Blood | npm | Rust nix |
+|---|---:|---:|---:|
+| name | 7.83 | 14.82 | 8.61 |
+| number | 5.00 | 2.51 | 2.04 |
+| normalized | 17.05 | 85.90 | 65.52 |
+| unknown name | 5.14 | 18.04 | 16.07 |
+| unknown number | 0.47 | 3.45 | 2.03 |
+| description | 5.02 | 7.57 | — |
+| number_of | 3.70 | 14.82 | 8.61 |
+| name_of | 1.33 | 2.51 | 2.04 |
+
+标准名称直接匹配，其他输入保留去空格和大小写转换。编号通过平台索引访问静态表。原接口仍返回完整记录，按编号查询时落后于只取名称的 npm 和 Rust。新增的 `number_of` 与 `name_of` 只返回编号或规范名称。最后两行复用前两行的 npm 和 Rust 对照样本，不计作独立胜场。
+
+## 优化前
+
+以下为原基线的两轮合并中位数，单位 ns/次。
 
 | Case | Blood | npm | Rust nix |
 |---|---:|---:|---:|

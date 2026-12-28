@@ -141,3 +141,35 @@ test "Windows console events follow Blood watcher semantics" {
     assert from_windows_control(3) is .None
     assert from_windows_control(21) is .None
 }
+
+test "single-field lookups agree with complete native records" {
+    for i in 0u64..COUNT {
+        let name = NAMES[i]
+        let entry = by_name(name) ?? fail std.Malformed { at: 0 }
+        let n = number_of(name) ?? fail std.Malformed { at: 0 }
+        let short = number_of(name[3..name.len]) ?? fail std.Malformed { at: 0 }
+        assert n == entry.number && short == n
+    }
+    for n in 1i32..65i32 {
+        if by_number(n) is .Some(entry) {
+            let name = name_of(n) ?? fail std.Malformed { at: 0 }
+            assert name == entry.name
+        } else {
+            assert name_of(n) is .None
+        }
+    }
+    for n in [-1i32, 0i32, 32i32, 33i32, 65i32, 2147483647i32] {
+        assert name_of(n) is .None
+    }
+}
+
+test "name fast path preserves normalization and rejects invalid suffixes" {
+    for key in ["SIGTERM", "SIGterm", "SIGTERM ", " term ", " sigTERM\n", "TERM"] {
+        let number = number_of(key) ?? fail std.Malformed { at: 0 }
+        assert number == 15
+    }
+    for key in ["SIG", "SIGSIGINT", "SIG INT", "SIGTERMx", "SIGBAD", "SIGAB🚫", "SIGRT32", ""] {
+        assert number_of(key) is .None
+        assert by_name(key) is .None
+    }
+}

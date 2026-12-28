@@ -13,21 +13,87 @@ pub struct Signal {
     pub supported: bool
 }
 
-pub fn by_name_for(os: std.os.Os, name: str) -> Option<Signal> {
-    if os != .Linux && os != .MacOs && os != .Windows { return .None }
+@inline(always)
+fn row(os: std.os.Os, i: u64) -> Option<Signal> {
+    if i >= COUNT { return .None }
+    let (number, supported) = match os {
+        .Linux => (LINUX_NUM[i], LINUX_SUPPORTED[i]),
+        .MacOs => (MACOS_NUM[i], MACOS_SUPPORTED[i]),
+        .Windows => (WINDOWS_NUM[i], WINDOWS_SUPPORTED[i]),
+        _ => { return .None },
+    }
+    .Some(Signal {
+        name: NAMES[i], number: number, description: DESCRIPTIONS[i], zh: ZH[i],
+        action: ACTIONS[i], standard: STANDARDS[i], forced: FORCED[i], supported: supported,
+    })
+}
+
+@inline(always)
+fn resolve_name(name: str) -> u64 {
+    if name.len >= 5 && name.starts_with("SIG") {
+        let i = name_index(name)
+        if i < COUNT { return i }
+        // A miss consisting solely of uppercase ASCII letters needs no normalization.
+        let j = 3u64
+        while j < name.len {
+            let c = std.text.byte(name, j)
+            if c < 65 || c > 90 { break }
+            j += 1
+        }
+        if j == name.len { return COUNT }
+    }
     let text = std.text.upper(std.text.trim_view(name))
-    if text.starts_with("SIG") { return lookup(os, text[3..text.len]) }
-    lookup(os, text)
+    if text.starts_with("SIG") { return name_index(text) }
+    short_index(text)
 }
 
+@inline(always)
+pub fn by_name_for(os: std.os.Os, name: str) -> Option<Signal> {
+    row(os, resolve_name(name))
+}
+
+@inline(always)
+fn number_index(os: std.os.Os, n: i32) -> u64 {
+    if n < 1 || n > 64 { return COUNT }
+    let i = n.to_u64()
+    let index = match os {
+        .Linux => LINUX_INDEX[i],
+        .MacOs => MACOS_INDEX[i],
+        .Windows => WINDOWS_INDEX[i],
+        _ => { return COUNT },
+    }
+    index.to_u64()
+}
+
+@inline(always)
 pub fn by_number_for(os: std.os.Os, n: i32) -> Option<Signal> {
-    if os != .Linux && os != .MacOs && os != .Windows { return .None }
-    let key = canonical(os, n)
-    if key.len == 0 { return .None }
-    lookup(os, key)
+    row(os, number_index(os, n))
 }
 
+/// Return just the target-specific signal number, including catalog aliases.
+@inline(always)
+pub fn number_of(name: str) -> Option<i32> {
+    let i = resolve_name(name)
+    if i >= COUNT { return .None }
+    match std.os.target() {
+        .Linux => .Some(LINUX_NUM[i]),
+        .MacOs => .Some(MACOS_NUM[i]),
+        .Windows => .Some(WINDOWS_NUM[i]),
+        _ => .None,
+    }
+}
+
+/// Return just the target-specific canonical name.
+@inline(always)
+pub fn name_of(n: i32) -> Option<str> {
+    let i = number_index(std.os.target(), n)
+    if i >= COUNT { return .None }
+    .Some(NAMES[i])
+}
+
+@inline(always)
 pub fn by_name(name: str) -> Option<Signal> { by_name_for(std.os.target(), name) }
+@inline(always)
 pub fn by_number(n: i32) -> Option<Signal> { by_number_for(std.os.target(), n) }
 
 /// Reject fallback entries that do not represent an OS signal on this target.
