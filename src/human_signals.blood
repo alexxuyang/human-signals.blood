@@ -1,0 +1,58 @@
+/// Signal metadata only. This library never sends or installs signals.
+namespace human_signals
+
+pub struct Signal {
+    pub name: str
+    pub number: i32
+    pub description: str
+    pub zh: str
+    pub action: str
+    pub standard: str
+    pub forced: bool
+    /// Whether the Node.js constants for this profile expose the name.
+    pub supported: bool
+}
+
+pub fn by_name_for(os: std.os.Os, name: str) -> Option<Signal> {
+    if os != .Linux && os != .MacOs { return .None }
+    let text = std.text.upper(std.text.trim_view(name))
+    if text.starts_with("SIG") { return lookup(os == .Linux, text[3..text.len]) }
+    lookup(os == .Linux, text)
+}
+
+pub fn by_number_for(os: std.os.Os, n: i32) -> Option<Signal> {
+    if os != .Linux && os != .MacOs { return .None }
+    let key = canonical(os == .Linux, n)
+    if key.len == 0 { return .None }
+    lookup(os == .Linux, key)
+}
+
+pub fn by_name(name: str) -> Option<Signal> { by_name_for(std.os.target(), name) }
+pub fn by_number(n: i32) -> Option<Signal> { by_number_for(std.os.target(), n) }
+
+/// Reject fallback entries that do not represent an OS signal on this target.
+fn native(os: std.os.Os, n: i32) -> Option<Signal> {
+    if os == .MacOs && n > 31 { return .None }
+    by_number_for(os, n)
+}
+
+/// Only a signal status is authoritative. Never reinterpret an ordinary exit.
+pub fn from_exit(status: std.sys.Exit) -> Option<Signal> {
+    match status {
+        .Signal(n) => native(std.os.target(), n.to_i32()),
+        _ => .None,
+    }
+}
+
+/// Bash-style 128 + N is ambiguous. An application may return the same code.
+pub fn shell_hint_for(os: std.os.Os, code: i32) -> Option<Signal> {
+    if code <= 128 || code > 192 { return .None }
+    native(os, code - 128)
+}
+
+pub fn shell_hint(code: i32) -> Option<Signal> { shell_hint_for(std.os.target(), code) }
+
+/// Resolve a signal received from Blood's standard watcher.
+pub fn from_signal(signal: std.sys.Signal) -> Option<Signal> {
+    by_number(signal.number())
+}

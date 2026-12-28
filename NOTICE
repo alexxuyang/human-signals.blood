@@ -1,0 +1,8 @@
+human-signals.blood
+
+src/catalog.blood adapts signal names, numbers, descriptions and metadata
+from human-signals 8.0.1 by ehmicky, Copyright 2025 ehmicky.
+https://github.com/ehmicky/human-signals
+The upstream data is licensed under Apache-2.0 (tools/LICENSE.human-signals).
+Changes include Blood lookup code, fixed OS profiles and Chinese descriptions.
+Original project code is licensed under the MIT license (LICENSE).

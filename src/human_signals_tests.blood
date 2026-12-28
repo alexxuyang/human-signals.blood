@@ -1,0 +1,105 @@
+namespace human_signals
+
+test "case prefix and trimming" {
+    let s = by_name_for(.Linux, "  term\n") ?? fail std.Malformed { at: 0 }
+    assert s.name == "SIGTERM" && s.number == 15
+    assert s.action == "terminate" && !s.forced
+    assert s.zh == "请求终止"
+    assert by_name_for(.Linux, "sigTerm") is .Some(_)
+    assert by_name_for(.Linux, "SIGSIGTERM") is .None
+    assert by_name_for(.Linux, "") is .None
+    assert by_name_for(.Linux, "SIG") is .None
+    assert by_name_for(.Linux, "🚫") is .None
+}
+
+test "platform collisions and aliases" {
+    let linux = by_number_for(.Linux, 10) ?? fail std.Malformed { at: 0 }
+    let mac = by_number_for(.MacOs, 10) ?? fail std.Malformed { at: 0 }
+    assert linux.name == "SIGUSR1" && mac.name == "SIGBUS"
+    let alias = by_name_for(.Linux, "IOT") ?? fail std.Malformed { at: 0 }
+    assert alias.number == 6 && alias.name == "SIGIOT"
+    let primary = by_number_for(.Linux, 6) ?? fail std.Malformed { at: 0 }
+    assert primary.name == "SIGABRT"
+    let fallback = by_name_for(.MacOs, "SIGSTKFLT") ?? fail std.Malformed { at: 0 }
+    assert !fallback.supported && fallback.number == 16
+    let urgent = by_number_for(.MacOs, 16) ?? fail std.Malformed { at: 0 }
+    assert urgent.name == "SIGURG" && urgent.supported
+}
+
+test "realtime boundaries and reserved slots" {
+    for os in [std.os.Os.Linux, std.os.Os.MacOs] {
+        for n in [-1i32, 0i32, 32i32, 33i32, 65i32, 2147483647i32] {
+            assert by_number_for(os, n) is .None
+        }
+        let first = by_number_for(os, 34) ?? fail std.Malformed { at: 0 }
+        assert first.name == "SIGRT1" && !first.supported
+        let last = by_name_for(os, "rt31") ?? fail std.Malformed { at: 0 }
+        assert last.number == 64
+        assert by_name_for(os, "rt32") is .None
+    }
+}
+
+test "real exit versus a shell hint" {
+    if std.os.target() is .Windows {
+        assert from_exit(.Signal(9)) is .None
+        assert shell_hint(137) is .None
+        assert by_name("SIGTERM") is .None
+        assert by_number(15) is .None
+    } else {
+        let kill = from_exit(.Signal(9)) ?? fail std.Malformed { at: 0 }
+        assert kill.name == "SIGKILL" && kill.forced
+        assert shell_hint(137) is .Some(_)
+        assert by_name("SIGTERM") is .Some(_)
+    }
+    assert from_exit(.Code(137)) is .None
+    assert from_exit(.Unknown) is .None
+    assert from_exit(.Signal(0)) is .None
+    let possible = shell_hint_for(.Linux, 137) ?? fail std.Malformed { at: 0 }
+    assert possible.name == "SIGKILL"
+    assert shell_hint_for(.Linux, 192) is .Some(_)
+    assert shell_hint_for(.MacOs, 192) is .None
+    for code in [-1i32, 0i32, 128i32, 160i32, 161i32, 193i32, 2147483647i32] {
+        assert shell_hint_for(.Linux, code) is .None
+    }
+}
+
+test "unsupported targets do not silently select Linux" {
+    assert by_name_for(.Windows, "SIGINT") is .None
+    assert by_number_for(.Wasm, 9) is .None
+    assert shell_hint_for(.Windows, 137) is .None
+}
+
+test "each canonical name maps back to the same number" {
+    for os in [std.os.Os.Linux, std.os.Os.MacOs] {
+        let count = 0u64
+        for n in 1i32..65i32 {
+            if by_number_for(os, n) is .Some(s) {
+                let back = by_name_for(os, s.name) ?? fail std.Malformed { at: 0 }
+                assert back.number == n
+                assert s.zh.len > 0 && s.description.len > 0
+                count += 1
+            }
+        }
+        assert count == 62
+    }
+}
+
+test "native watcher names use the target mapping" {
+    if std.os.target() is .Windows {
+        assert from_signal(.Int) is .None
+        return
+    }
+    let usr = from_signal(.Usr1) ?? fail std.Malformed { at: 0 }
+    assert usr.name == "SIGUSR1"
+    for signal in std.sys.WATCHED_SIGNALS {
+        let s = from_signal(signal) ?? fail std.Malformed { at: 0 }
+        assert s.number == signal.number() && s.supported
+    }
+}
+
+test "macOS EMT occupies the Linux BUS slot" {
+    let mac = by_number_for(.MacOs, 7) ?? fail std.Malformed { at: 0 }
+    let linux = by_number_for(.Linux, 7) ?? fail std.Malformed { at: 0 }
+    assert mac.name == "SIGEMT" && !mac.supported
+    assert linux.name == "SIGBUS" && linux.supported
+}
