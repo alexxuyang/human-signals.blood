@@ -5,7 +5,9 @@
 
 [简体中文](README.zh-CN.md) · [License](LICENSE) · [Data notice](NOTICE)
 
-Explain Unix and Windows signals in English and Chinese in Blood tests, CLI tools and CI reports. The package reads static tables, has no runtime dependencies, needs no host capabilities and never sends or intercepts signals. Tested with Blood 0.0.25.
+Explain Unix and Windows signals in English and Chinese in Blood tests, CLI tools and CI reports. The package reads static tables, has no runtime dependencies, needs no host capabilities and never sends or intercepts signals. Tested with Blood 0.0.28.
+
+Cross-platform CI and weekly benchmarks use Blood 0.0.28. Select `compare_025` when running Benchmark manually to compare with 0.0.25 on the same Linux x64 runner.
 
 ## Local use
 
@@ -46,7 +48,7 @@ test "diagnose a failed process" {
 
 - `by_number_for(.Windows, 21)` resolves to SIGBREAK and 22 to SIGABRT. Node constants include compatibility names such as SIGKILL. Their presence does not imply Windows can deliver them.
 - `from_windows_crt(n)` decodes [Microsoft C runtime signals](https://learn.microsoft.com/en-us/cpp/c-runtime-library/signal-constants). Legacy 6 maps to SIGABRT (22) here, while the npm catalog keeps 6 as an unsupported SIGIOT fallback. On Windows, `from_exit` accepts only explicit signal statuses with CRT numbers. Ordinary exit codes stay opaque and shell hints return `.None`.
-- `from_windows_control(event)` follows [Blood’s console mapping](https://github.com/anomalyco/blood/blob/v0.0.25/std/sys/pal/win/signals.blood). Ctrl+C (0) maps to SIGINT, Ctrl+Break (1) to SIGBREAK, close (2) and shutdown (6) to SIGTERM, logoff (5) to SIGHUP. On Windows, `from_signal(.Quit)` represents Ctrl+Break. Unknown events return `.None`.
+- `from_windows_control(event)` follows [Blood’s console mapping](https://github.com/anomalyco/blood/blob/v0.0.28/std/sys/pal/win/signals.blood). Ctrl+C (0) maps to SIGINT, Ctrl+Break (1) to SIGBREAK, close (2) and shutdown (6) to SIGTERM, logoff (5) to SIGHUP. On Windows, `from_signal(.Quit)` represents Ctrl+Break. Unknown events return `.None`.
 
 ## Benchmarks
 

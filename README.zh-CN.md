@@ -5,7 +5,9 @@
 
 [English](README.md) · [MIT](LICENSE) · [数据许可](NOTICE)
 
-在 Blood 测试、命令行工具和 CI 报告里用中英文解释进程信号。包名为 `human_signals`，仅查询静态数据，无运行时依赖，无需系统能力，不发送或拦截信号。已使用 Blood 0.0.25 验证。
+在 Blood 测试、命令行工具和 CI 报告里用中英文解释进程信号。包名为 `human_signals`，仅查询静态数据，无运行时依赖，无需系统能力，不发送或拦截信号。已使用 Blood 0.0.28 验证。
+
+跨平台 CI 和每周性能测试使用 Blood 0.0.28。手动运行 Benchmark 时，勾选 `compare_025` 可在同一台 Linux x64 机器上对照 0.0.25。
 
 ## 本地使用
 
@@ -46,7 +48,7 @@ test "diagnose a failed process" {
 
 - `by_number_for(.Windows, 21)` 返回 SIGBREAK，22 返回 SIGABRT。Node 还提供 SIGKILL 等兼容常量，常量存在不代表 Windows 能实际投递该信号。
 - `from_windows_crt(n)` 解释 [Microsoft C 运行库信号](https://learn.microsoft.com/zh-cn/cpp/c-runtime-library/signal-constants)。旧编号 6 在这里映射到 SIGABRT（22），在 npm 目录中仍是未支持的 SIGIOT 回退项。Windows 上的 `from_exit` 只解释显式信号状态中的 CRT 编号，普通退出码不作推断，Shell 提示返回 `.None`。
-- `from_windows_control(event)` 沿用 [Blood 控制台映射](https://github.com/anomalyco/blood/blob/v0.0.25/std/sys/pal/win/signals.blood)。Ctrl+C（0）对应 SIGINT，Ctrl+Break（1）对应 SIGBREAK，关闭（2）和关机（6）对应 SIGTERM，注销（5）对应 SIGHUP。Windows 下 `from_signal(.Quit)` 表示 Ctrl+Break。未知事件返回 `.None`。
+- `from_windows_control(event)` 沿用 [Blood 控制台映射](https://github.com/anomalyco/blood/blob/v0.0.28/std/sys/pal/win/signals.blood)。Ctrl+C（0）对应 SIGINT，Ctrl+Break（1）对应 SIGBREAK，关闭（2）和关机（6）对应 SIGTERM，注销（5）对应 SIGHUP。Windows 下 `from_signal(.Quit)` 表示 Ctrl+Break。未知事件返回 `.None`。
 
 ## 性能对比
 
